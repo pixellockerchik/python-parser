@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Мониторинг сети</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background-color: #0f1115;
+            color: #e2e8f0;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            padding: 3vh 4vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+                .btn-reboot {
+            width: 100%;
+            padding: 12px 16px;
+            background: rgba(239, 68, 68, 0.15);
+            color: #f87171;
+            border: 2px solid #ef4444;
+            border-radius: 10px;
+            font-size: 1.15rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            outline: none;
+        }
+        .btn-reboot:hover, .btn-reboot:focus {
+            background: #ef4444;
+            color: #ffffff;
+            transform: scale(1.02);
+        }
+        .btn-reboot:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #1e2430;
+            padding-bottom: 1.5vh;
+        }
+        h1 { font-size: 2.2rem; font-weight: 600; }
+        .clock { font-size: 1.8rem; color: #94a3b8; font-weight: bold; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2.5vw;
+            margin: 3vh 0;
+            flex-grow: 1;
+        }
+        .card {
+            background: #181c24;
+            border-radius: 16px;
+            padding: 25px;
+            border: 3px solid #262c3a;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            outline: none;
+        }
+        .card:focus { border-color: #38bdf8; background: #1e2430; }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .device-name { font-size: 1.8rem; font-weight: bold; }
+        .device-role { font-size: 1rem; color: #64748b; margin-top: 4px; }
+
+        .badge {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 1rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .online { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid #22c55e; }
+        .offline { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid #ef4444; }
+
+        .stat-group { margin-bottom: 22px; }
+        .stat-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.35rem;
+            margin-bottom: 10px;
+            color: #cbd5e1;
+        }
+        .stat-val { font-weight: bold; color: #ffffff; }
+
+        .bar-bg {
+            width: 100%;
+            height: 14px;
+            background: #262c3a;
+            border-radius: 7px;
+            overflow: hidden;
+        }
+        .bar-fill { height: 100%; background: #38bdf8; width: 0%; }
+        .bar-warn { background: #f59e0b; }
+
+        .services {
+            border-top: 1px solid #262c3a;
+            padding-top: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .srv-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.3rem;
+        }
+        .dot-ok { color: #4ade80; font-weight: bold; }
+        .dot-err { color: #f87171; font-weight: bold; }
+
+        footer {
+            display: flex;
+            justify-content: space-between;
+            color: #64748b;
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Домашняя сеть и серверы</h1>
+        <div class="clock" id="clock">--:--:--</div>
+    </header>
+
+    <div class="grid">
+        <!-- ARCH LINUX -->
+        <div class="card" tabindex="0">
+            <div>
+                <div class="card-header">
+                    <div>
+                        <div class="device-name">Arch Linux</div>
+                        <div class="device-role">Главный неттоп • 192.168.1.1</div>
+                    </div>
+                    <span class="badge offline" id="arch-status">...</span>
+                </div>
+
+                <div class="stat-group">
+                    <div class="stat-label"><span>Процессор (CPU)</span><span class="stat-val" id="arch-cpu">—</span></div>
+                    <div class="bar-bg"><div class="bar-fill" id="arch-cpu-bar"></div></div>
+                </div>
+
+                <div class="stat-group">
+                    <div class="stat-label"><span>Память (RAM)</span><span class="stat-val" id="arch-ram">—</span></div>
+                    <div class="bar-bg"><div class="bar-fill" id="arch-ram-bar"></div></div>
+                </div>
+            </div>
+
+            <div class="services" id="arch-services"></div>
+        </div>
+
+        <!-- OPENWRT -->
+        <div class="card" tabindex="0">
+            <div>
+                <div class="card-header">
+                    <div>
+                        <div class="device-name">OpenWrt</div>
+                        <div class="device-role">Роутер • 192.168.1.2</div>
+                    </div>
+                    <span class="badge offline" id="openwrt-status">...</span>
+                </div>
+
+                <div class="stat-group">
+                    <div class="stat-label"><span>Процессор (CPU)</span><span class="stat-val" id="openwrt-cpu">—</span></div>
+                    <div class="bar-bg"><div class="bar-fill" id="openwrt-cpu-bar"></div></div>
+                </div>
+
+                <div class="stat-group">
+                    <div class="stat-label"><span>Память (RAM)</span><span class="stat-val" id="openwrt-ram">—</span></div>
+                    <div class="bar-bg"><div class="bar-fill" id="openwrt-ram-bar"></div></div>
+                </div>
+            </div>
+            <div class="services"><div class="srv-item"><span>Режим</span><span style="color:#94a3b8">Точка доступа</span></div></div>
+        </div>
+
+        <!-- PADAVAN -->
+        <div class="card" tabindex="0">
+            <div>
+                <div class="card-header">
+                    <div>
+                        <div class="device-name">Padavan</div>
+                        <div class="device-role">Роутер • 192.168.1.3</div>
+                    </div>
+                    <span class="badge offline" id="padavan-status">...</span>
+                </div>
+
+                <div class="stat-group">
+                    <div class="stat-label"><span>Процессор (CPU)</span><span class="stat-val" id="padavan-cpu">—</span></div>
+                    <div class="bar-bg"><div class="bar-fill" id="padavan-cpu-bar"></div></div>
+                </div>
+
+                <div class="stat-group">
+                    <div class="stat-label"><span>Память (RAM)</span><span class="stat-val" id="padavan-ram">—</span></div>
+                    <div class="bar-bg"><div class="bar-fill" id="padavan-ram-bar"></div></div>
+                </div>
+            </div>
+                       <div class="services">
+                <div class="srv-item"><span>Режим</span><span style="color:#94a3b8">Доп. роутер</span></div>
+                <button class="btn-reboot" id="btn-padavan-reboot" onclick="rebootPadavan()">Перезагрузить роутер</button>
+            </div>
+
+        </div>
+    </div>
+
+    <footer>
+        <span>Обновление каждые 5 сек</span>
+        <span id="last-update">Ожидание данных...</span>
+    </footer>
+
+    <script>
+        function updateCard(prefix, info) {
+            const badge = document.getElementById(prefix + '-status');
+            if (!info || info.status.toLowerCase() !== 'online') {
+                badge.textContent = 'Offline';
+                badge.className = 'badge offline';
+                document.getElementById(prefix + '-cpu').textContent = '—';
+                document.getElementById(prefix + '-cpu-bar').style.width = '0%';
+                document.getElementById(prefix + '-ram').textContent = '—';
+                document.getElementById(prefix + '-ram-bar').style.width = '0%';
+                return;
+            }
+
+            badge.textContent = 'Online';
+            badge.className = 'badge online';
+
+            document.getElementById(prefix + '-cpu').textContent = info.cpu + '%';
+            const cpuBar = document.getElementById(prefix + '-cpu-bar');
+            cpuBar.style.width = info.cpu + '%';
+            cpuBar.className = info.cpu > 75 ? 'bar-fill bar-warn' : 'bar-fill';
+
+            const ramPercent = Math.round((info.ram_used / info.ram_total) * 100);
+            document.getElementById(prefix + '-ram').textContent = `${info.ram_used} / ${info.ram_total} МБ`;
+            const ramBar = document.getElementById(prefix + '-ram-bar');
+            ramBar.style.width = ramPercent + '%';
+            ramBar.className = ramPercent > 80 ? 'bar-fill bar-warn' : 'bar-fill';
+        }
+
+        async function fetchStats() {
+            try {
+                const res = await fetch('/status.json');
+                const data = await res.json();
+                if (data.status === 'loading') return;
+
+                updateCard('arch', data.arch);
+                updateCard('openwrt', data.openwrt);
+                updateCard('padavan', data.padavan);
+
+                if (data.arch && data.arch.services) {
+                    const srvBox = document.getElementById('arch-services');
+                    srvBox.innerHTML = '';
+                    for (const [name, state] of Object.entries(data.arch.services)) {
+                        const isOk = state === 'active';
+                        srvBox.innerHTML += `
+                            <div class="srv-item">
+                                <span>${name}</span>
+                                <span class="${isOk ? 'dot-ok' : 'dot-err'}">● ${isOk ? 'Активен' : 'Остановлен'}</span>
+                            </div>`;
+                    }
+                }
+
+                document.getElementById('last-update').textContent = 'Обновлено: ' + new Date().toLocaleTimeString('ru-RU');
+            } catch (e) {
+                document.getElementById('last-update').textContent = 'Нет связи с сервером';
+            }
+        }
+
+        setInterval(() => {
+            document.getElementById('clock').textContent = new Date().toLocaleTimeString('ru-RU');
+        }, 1000);
+
+        fetchStats();
+        setInterval(fetchStats, 5000);
+                function rebootPadavan() {
+            if (!confirm("Точно перезагрузить роутер Padavan?")) return;
+
+            const btn = document.getElementById('btn-padavan-reboot');
+            btn.disabled = true;
+            btn.textContent = "Перезагрузка...";
+
+            fetch('/run-action', { method: 'POST' })
+                .then(res => res.json())
+                .then(data => {
+                    btn.textContent = "Команда отправлена!";
+                    setTimeout(() => {
+                        btn.disabled = false;
+                        btn.textContent = "Перезагрузить роутер";
+                    }, 10000);
+                })
+                .catch(err => {
+                    alert("Ошибка связи с сервером");
+                    btn.disabled = false;
+                    btn.textContent = "Перезагрузить роутер";
+                });
+        }
+    </script>
+</body>
+</html>
